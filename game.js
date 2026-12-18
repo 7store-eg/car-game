@@ -1,4 +1,6 @@
-import * as THREE from './three.module.min.js';
+import * as THREE from 'three';
+import { GLTFLoader } from './GLTFLoader.js';
+import { MeshoptDecoder } from './meshopt_decoder.module.js';
 
 /* =========================================================
    عربيات 7 — v1
@@ -7,7 +9,7 @@ import * as THREE from './three.module.min.js';
 
 /* ---------------- التخزين ---------------- */
 const SAVE_KEY = 'car7.v1';
-const DEFAULTS = { paint: '#c2231f', rim: 'sport', rimColor: '#cfd6dc', spoiler: 0, ride: 40, engine: 60 };
+const DEFAULTS = { model: 'muscle', paint: '#c2231f', rim: 'sport', rimColor: '#cfd6dc', spoiler: 0, ride: 40, engine: 60 };
 let cfg = Object.assign({}, DEFAULTS);
 try {
   const raw = localStorage.getItem(SAVE_KEY);
@@ -207,161 +209,139 @@ addMerged(leafGeos, new THREE.MeshStandardMaterial({ color: 0x3f6b3a, roughness:
 addMerged(lampGeos, new THREE.MeshStandardMaterial({ color: 0x6d7378, roughness: 0.6, metalness: 0.4 }));
 addMerged(barrierGeos, new THREE.MeshStandardMaterial({ color: 0xd8d2c4, roughness: 0.95 }));
 
-/* ---------------- العربية ---------------- */
-function trapezoid(bw, bd, tw, td, h, shiftZ) {
-  const b = [[-bw / 2, 0, -bd / 2], [bw / 2, 0, -bd / 2], [bw / 2, 0, bd / 2], [-bw / 2, 0, bd / 2]];
-  const t = [[-tw / 2, h, -td / 2 + shiftZ], [tw / 2, h, -td / 2 + shiftZ], [tw / 2, h, td / 2 + shiftZ], [-tw / 2, h, td / 2 + shiftZ]];
-  const all = b.concat(t);
-  const pos = [];
-  const tri = (a, c, d) => { pos.push(...all[a], ...all[c], ...all[d]); };
-  [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]].forEach(q => { tri(q[0], q[1], q[2]); tri(q[0], q[2], q[3]); });
-  tri(4, 5, 6); tri(4, 6, 7);
-  tri(0, 2, 1); tri(0, 3, 2);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.computeVertexNormals();
-  return g;
-}
-
-const paintMat = new THREE.MeshPhysicalMaterial({
-  color: new THREE.Color(cfg.paint), metalness: 0.45, roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.25
-});
-const trimMat = new THREE.MeshStandardMaterial({ color: 0x1b1e22, metalness: 0.45, roughness: 0.55 });
-const glassMat = new THREE.MeshStandardMaterial({ color: 0x141e27, metalness: 0.9, roughness: 0.1, side: THREE.DoubleSide });
-const rimMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(cfg.rimColor), metalness: 0.92, roughness: 0.26 });
-const tireMat = new THREE.MeshStandardMaterial({ color: 0x16181b, roughness: 0.92 });
-const headMat = new THREE.MeshStandardMaterial({ color: 0xfff6e0, emissive: 0xfff0c0, emissiveIntensity: 0.5, roughness: 0.2 });
-const tailMat = new THREE.MeshStandardMaterial({ color: 0x7a1114, emissive: 0xff1a1a, emissiveIntensity: 0.35, roughness: 0.3 });
+/* ---------------- العربية (موديلات GLB واقعية CC0) ---------------- */
+const MODELS = {
+  muscle: { url: './car.glb', label: 'ماسل كار' },
+  estate: { url: './car_estate.glb', label: 'استيشن' }
+};
 
 const carRoot = new THREE.Group();
 const carBody = new THREE.Group();
 carRoot.add(carBody);
 scene.add(carRoot);
 
-const lower = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.46, 4.24), paintMat);
-lower.position.y = 0.66; carBody.add(lower);
-
-const hood = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.16, 1.18), paintMat);
-hood.position.set(0, 0.92, 1.4); carBody.add(hood);
-
-const trunk = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.2, 0.92), paintMat);
-trunk.position.set(0, 0.94, -1.62); carBody.add(trunk);
-
-const cabin = new THREE.Mesh(trapezoid(1.7, 2.3, 1.36, 1.16, 0.52, -0.16), glassMat);
-cabin.position.y = 0.86; carBody.add(cabin);
-
-const roof = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.09, 1.18), paintMat);
-roof.position.set(0, 1.39, -0.14); carBody.add(roof);
-
-const grille = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.17, 0.08), trimMat);
-grille.position.set(0, 0.74, 2.14); carBody.add(grille);
-const fBumper = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.26, 0.28), trimMat);
-fBumper.position.set(0, 0.56, 2.06); carBody.add(fBumper);
-const rBumper = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.26, 0.28), trimMat);
-rBumper.position.set(0, 0.56, -2.06); carBody.add(rBumper);
-const skirtL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.16, 2.4), trimMat);
-skirtL.position.set(-0.93, 0.45, 0); carBody.add(skirtL);
-const skirtR = skirtL.clone(); skirtR.position.x = 0.93; carBody.add(skirtR);
-
-const headL = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.09), headMat);
-headL.position.set(-0.66, 0.8, 2.13); carBody.add(headL);
-const headR = headL.clone(); headR.position.x = 0.66; carBody.add(headR);
-const tailL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.09), tailMat);
-tailL.position.set(-0.64, 0.84, -2.13); carBody.add(tailL);
-const tailR = tailL.clone(); tailR.position.x = 0.64; carBody.add(tailR);
-
-const mirL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.1, 0.12), trimMat);
-mirL.position.set(-0.96, 1.02, 0.62); carBody.add(mirL);
-const mirR = mirL.clone(); mirR.position.x = 0.96; carBody.add(mirR);
-
-const spoiler = new THREE.Group();
-const spStandL = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.2, 0.1), trimMat);
-spStandL.position.set(-0.62, 0.06, 0);
-const spStandR = spStandL.clone(); spStandR.position.x = 0.62;
-const spBlade = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.07, 0.36), trimMat);
-spBlade.position.set(0, 0.17, -0.02);
-spoiler.add(spStandL, spStandR, spBlade);
-spoiler.position.set(0, 1.0, -1.95);
-spoiler.rotation.x = -0.12;
-carBody.add(spoiler);
-
-const wheels = [];
-function buildRim(style) {
-  const g = new THREE.Group();
-  if (style === 'sport') {
-    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.19, 12), rimMat);
-    disc.rotation.z = Math.PI / 2; g.add(disc);
-    for (let i = 0; i < 5; i++) {
-      const sg = new THREE.BoxGeometry(0.05, 0.24, 0.07);
-      sg.translate(0, 0.1, 0);
-      const s = new THREE.Mesh(sg, rimMat);
-      s.rotation.x = i * Math.PI * 2 / 5;
-      g.add(s);
-    }
-  } else if (style === 'classic') {
-    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.235, 0.235, 0.16, 16), rimMat);
-    disc.rotation.z = Math.PI / 2; g.add(disc);
-    const hub = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), rimMat);
-    hub.position.x = 0.06; g.add(hub);
-  } else {
-    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.17, 10), new THREE.MeshStandardMaterial({ color: 0x2a2d31, metalness: 0.7, roughness: 0.5 }));
-    disc.rotation.z = Math.PI / 2; g.add(disc);
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.2, 8), rimMat);
-    hub.rotation.z = Math.PI / 2; g.add(hub);
-  }
-  return g;
-}
-
-const tireGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.26, 14);
-tireGeo.rotateZ(Math.PI / 2);
-
-function makeWheel(x, z, side) {
-  const spin = new THREE.Group();
-  spin.add(new THREE.Mesh(tireGeo, tireMat));
-  const rim = buildRim(cfg.rim);
-  rim.position.x = side * 0.065;
-  spin.add(rim);
-  const steer = new THREE.Group();
-  steer.add(spin);
-  steer.position.set(x, 0.36, z);
-  carRoot.add(steer);
-  return { steer, spin, rimGroup: rim, side, isFront: z > 0 };
-}
-wheels.push(makeWheel(-0.87, 1.36, -1), makeWheel(0.87, 1.36, 1), makeWheel(-0.87, -1.36, -1), makeWheel(0.87, -1.36, 1));
-
 const shadow = new THREE.Mesh(
-  new THREE.CircleGeometry(1.9, 18),
+  new THREE.CircleGeometry(1.95, 18),
   new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.26, depthWrite: false })
 );
 shadow.rotation.x = -Math.PI / 2;
-shadow.position.y = 0.09;
-shadow.scale.set(1, 1.6, 1);
+shadow.position.y = 0.08;
+shadow.scale.set(1, 1.7, 1);
 carRoot.add(shadow);
 
-/* ---------------- تطبيق التعديلات ---------------- */
-const applyPaint = () => paintMat.color.set(cfg.paint);
-function applyRimStyle() {
-  wheels.forEach(w => {
-    w.spin.remove(w.rimGroup);
-    const nr = buildRim(cfg.rim);
-    nr.position.x = w.side * 0.065;
-    w.spin.add(nr);
-    w.rimGroup = nr;
+const spoilerMat = new THREE.MeshStandardMaterial({ color: 0x1b1e22, metalness: 0.45, roughness: 0.55 });
+const spoiler = new THREE.Group();
+const spStandL = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.18, 0.1), spoilerMat);
+spStandL.position.set(-0.55, 0.05, 0);
+const spStandR = spStandL.clone(); spStandR.position.x = 0.55;
+const spBlade = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.07, 0.34), spoilerMat);
+spBlade.position.set(0, 0.15, -0.02);
+spoiler.add(spStandL, spStandR, spBlade);
+spoiler.position.set(0, 1.02, -1.98);
+spoiler.rotation.x = -0.12;
+carBody.add(spoiler);
+
+let wheels = [];
+let paintMats = [];
+let rimMats = [];
+let rideNodes = [];
+const prepared = {};
+
+function collectMaterials(root) {
+  const byName = new Map();
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    mats.forEach(m => { if (m && m.name) byName.set(m.name, m); });
   });
+  return byName;
 }
-const applyRimColor = () => rimMat.color.set(cfg.rimColor);
+
+function wrapWheel(node, isFront) {
+  const parent = node.parent;
+  const steerG = new THREE.Group();
+  steerG.position.copy(node.position);
+  parent.add(steerG);
+  const spinG = new THREE.Group();
+  steerG.add(spinG);
+  node.position.set(0, 0, 0);
+  spinG.add(node);
+  return { steer: steerG, spin: spinG, isFront, baseY: steerG.position.y };
+}
+
+function prepareModel(gltf, key) {
+  const root = gltf.scene;
+  const byName = new Map();
+  root.traverse(o => byName.set(o.name, o));
+
+  const rigs = [];
+  [['wheel_FL', true], ['wheel_FR', true], ['wheel_RL', false], ['wheel_RR', false]].forEach(([name, front]) => {
+    const n = byName.get(name);
+    if (n) rigs.push(wrapWheel(n, front));
+  });
+
+  const mats = collectMaterials(root);
+  const pm = [], rm = [];
+  mats.forEach((m, name) => {
+    const n = name.toLowerCase();
+    if (n.includes('paint_body') || n === 'paint') pm.push(m);
+    if (n.includes('rim_paint') || n.includes('rim_machined')) rm.push(m);
+  });
+
+  const ride = rigs.map(r => r.steer);
+  ['caliper_RL', 'caliper_RR'].forEach(n => { const node = byName.get(n); if (node) ride.push(node); });
+  ride.forEach(n => { n.userData.baseY = n.position.y; });
+
+  root.visible = false;
+  carBody.add(root);
+  prepared[key] = { root, wheels: rigs, paintMats: pm, rimMats: rm, rideNodes: ride };
+  return prepared[key];
+}
+
+const applyPaint = () => paintMats.forEach(m => m.color.set(cfg.paint));
+const applyRimColor = () => rimMats.forEach(m => m.color.set(cfg.rimColor));
+function applyRide() {
+  const off = (cfg.ride / 100) * 0.13;
+  carBody.position.y = -0.02 + off;
+  rideNodes.forEach(n => { n.position.y = (n.userData.baseY || 0) - off; });
+}
 function applySpoiler() {
   spoiler.visible = cfg.spoiler > 0;
-  const s = cfg.spoiler === 2 ? 1.22 : 1;
+  const s = cfg.spoiler === 2 ? 1.25 : 1;
   spoiler.scale.set(s, s, s);
-  spoiler.position.y = 1.0 + (cfg.spoiler === 2 ? 0.04 : 0);
+  spoiler.position.y = 1.02 + (cfg.spoiler === 2 ? 0.05 : 0);
 }
-const applyRide = () => { carBody.position.y = -0.06 + (cfg.ride / 100) * 0.2; };
+
+function selectModel(key) {
+  if (!prepared[key]) return false;
+  Object.keys(prepared).forEach(k => { prepared[k].root.visible = (k === key); });
+  const m = prepared[key];
+  wheels = m.wheels;
+  paintMats = m.paintMats;
+  rimMats = m.rimMats;
+  rideNodes = m.rideNodes;
+  applyPaint(); applyRimColor(); applyRide(); applySpoiler();
+  return true;
+}
+
 const engineStats = () => {
   const e = cfg.engine / 100;
   return { maxSpeed: 22 + 16 * e, accel: 7 + 9 * e };
 };
-applyPaint(); applyRimColor(); applySpoiler(); applyRide();
+
+const gltfLoader = new GLTFLoader();
+gltfLoader.setMeshoptDecoder(MeshoptDecoder);
+const modelKeys = Object.keys(MODELS);
+let loadedCount = 0;
+modelKeys.forEach(key => {
+  gltfLoader.load(MODELS[key].url, g => {
+    prepareModel(g, key);
+    loadedCount++;
+    if (key === cfg.model) selectModel(key);
+    else if (loadedCount === modelKeys.length && !prepared[cfg.model]) selectModel(modelKeys[0]);
+    if (loadedCount === modelKeys.length) document.body.classList.add('models-ready');
+  }, undefined, err => console.warn('model load failed', key, err));
+});
 
 /* ---------------- الفيزياء ---------------- */
 const START = { x: 0, z: 14, yaw: 0 };
@@ -457,7 +437,6 @@ function stepPhysics(dt) {
   const pitch = clamp((input.brake && vf > 2 ? 0.035 : 0) - (input.gas ? 0.02 : 0), -0.05, 0.05);
   carBody.rotation.x += (pitch - carBody.rotation.x) * Math.min(1, dt * 5);
 
-  tailMat.emissiveIntensity = input.brake ? 1.6 : 0.35;
 }
 
 /* ---------------- الكاميرا ---------------- */
@@ -499,8 +478,8 @@ function updateCamera(dt) {
     return;
   }
   const spd = Math.abs(car.vf);
-  const dist = 7.4 + Math.min(1.6, spd * 0.045);
-  const height = 3.7 + Math.min(0.3, spd * 0.008);
+  const dist = 8.3 + Math.min(1.6, spd * 0.045);
+  const height = 3.9 + Math.min(0.3, spd * 0.008);
   const wx = car.x - Math.sin(car.yaw) * dist;
   const wz = car.z - Math.cos(car.yaw) * dist;
   const clear = { x: wx, z: wz };
@@ -565,11 +544,7 @@ RIMCOLORS.forEach(c => {
   d.style.background = c; d.dataset.v = c; d.setAttribute('aria-label', 'لون جنط ' + c);
   rimColorsEl.appendChild(d);
 });
-[['sport', 'رياضية'], ['classic', 'كلاسيك'], ['steel', 'فولاذ']].forEach(([v, label]) => {
-  const b = document.createElement('button');
-  b.className = 'opt' + (v === cfg.rim ? ' on' : '');
-  b.textContent = label; b.dataset.v = v; rimsEl.appendChild(b);
-});
+
 [['0', 'بدون'], ['1', 'صغير'], ['2', 'كبير']].forEach(([v, label]) => {
   const b = document.createElement('button');
   b.className = 'opt' + (Number(v) === cfg.spoiler ? ' on' : '');
@@ -579,8 +554,27 @@ RIMCOLORS.forEach(c => {
 const selectIn = (container, btn) => { container.querySelectorAll('.on').forEach(e => e.classList.remove('on')); btn.classList.add('on'); };
 paintsEl.addEventListener('click', e => { const b = e.target.closest('.sw'); if (!b) return; cfg.paint = b.dataset.v; selectIn(paintsEl, b); applyPaint(); save(); });
 rimColorsEl.addEventListener('click', e => { const b = e.target.closest('.sw'); if (!b) return; cfg.rimColor = b.dataset.v; selectIn(rimColorsEl, b); applyRimColor(); save(); });
-rimsEl.addEventListener('click', e => { const b = e.target.closest('.opt'); if (!b) return; cfg.rim = b.dataset.v; selectIn(rimsEl, b); applyRimStyle(); save(); });
+
 spoilersEl.addEventListener('click', e => { const b = e.target.closest('.opt'); if (!b) return; cfg.spoiler = Number(b.dataset.v); selectIn(spoilersEl, b); applySpoiler(); save(); });
+
+const modelsEl = document.getElementById('models');
+if (modelsEl) {
+  Object.keys(MODELS).forEach(k => {
+    const b = document.createElement('button');
+    b.className = 'opt' + (k === cfg.model ? ' on' : '');
+    b.textContent = MODELS[k].label; b.dataset.v = k;
+    modelsEl.appendChild(b);
+  });
+  modelsEl.addEventListener('click', e => {
+    const b = e.target.closest('.opt'); if (!b) return;
+    const key = b.dataset.v;
+    if (!prepared[key]) return;
+    cfg.model = key; selectIn(modelsEl, b);
+    selectModel(key);
+    car.spin = 0;
+    save();
+  });
+}
 
 const rideEl = document.getElementById('ride');
 const engEl = document.getElementById('engine');
@@ -684,4 +678,4 @@ const hint = document.getElementById('hint');
 setTimeout(() => hint.classList.add('hide'), 8000);
 document.body.classList.toggle('nokb', isTouch);
 
-window.__carGame = { car, cfg, input, openGarage, closeGarage, save, scene, renderer };
+window.__carGame = { car, cfg, input, openGarage, closeGarage, save, scene, renderer, wheels: () => wheels.map(w => ({isFront: w.isFront, spin: +w.spin.rotation.x.toFixed(2), steer: +w.steer.rotation.y.toFixed(2)})) };

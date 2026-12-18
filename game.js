@@ -386,7 +386,8 @@ function stepPhysics(dt) {
   vf *= Math.exp(-0.05 * dt);
   vf = clamp(vf, -st.maxSpeed * 0.3, st.maxSpeed);
 
-  const target = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+  // ملاحظة: +x في العالم بيطلع شمال الكاميرا، فالضغط على يمين لازم يقلل الزاوية
+  const target = (input.left ? 1 : 0) - (input.right ? 1 : 0);
   car.steer += (target - car.steer) * Math.min(1, dt * 8);
 
   const spd = Math.abs(vf);
